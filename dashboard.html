@@ -292,22 +292,13 @@
     async function render(user, sub) {
       const wrap = document.getElementById('accountWrap')
       const username = user.user_metadata?.username || user.email.split('@')[0]
-      const isActive = sub && sub.status === 'active' && new Date(sub.expires_at) > new Date()
-      const plan     = sub?.plan || 'trial'
-      const planLabel = PLAN_LABELS[plan] || plan
-      const expires  = sub?.expires_at
-      const days     = expires ? daysLeft(expires) : 0
-      const totalDays = PLAN_DAYS[plan] || 60
-      const pct = expires ? Math.min(100, Math.round((days / totalDays) * 100)) : 0
-
-      const badgeClass = !isActive ? 'plan-expired' : plan === 'annual' ? 'plan-annual' : plan === 'monthly' ? 'plan-monthly' : 'plan-trial'
-      const badgeLabel = !isActive ? 'Expired' : planLabel
-
-      const upgradeBtn = (!isActive || plan === 'trial') ? `
-        <a href="/upgrade" class="btn-action btn-upgrade">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 11 12 6 7 11"/><polyline points="17 18 12 13 7 18"/></svg>
-          ${plan === 'trial' ? 'Upgrade plan' : 'Renew subscription'}
-        </a>` : ''
+      const isActive  = true  // Free for everyone
+      const plan      = 'free'
+      const planLabel = 'Free'
+      const expires   = null
+      const badgeClass = 'plan-trial'
+      const badgeLabel = 'Free'
+      const upgradeBtn = ''
 
       wrap.innerHTML = `
         <!-- User -->
@@ -334,21 +325,6 @@
               <span class="sub-row-label">Plan</span>
               <span class="sub-row-val">${planLabel}</span>
             </div>
-            ${expires ? `
-            <div class="sub-row">
-              <span class="sub-row-label">${isActive ? 'Valid until' : 'Expired on'}</span>
-              <span class="sub-row-val">${formatDate(expires)}</span>
-            </div>` : ''}
-            ${isActive && expires ? `
-            <div class="days-bar-wrap">
-              <div class="days-bar-label">
-                <span>${days} days remaining</span>
-                <span>${pct}%</span>
-              </div>
-              <div class="days-bar">
-                <div class="days-bar-fill" style="width:${pct}%"></div>
-              </div>
-            </div>` : ''}
           </div>
         </div>
 

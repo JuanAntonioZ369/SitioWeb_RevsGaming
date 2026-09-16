@@ -2952,47 +2952,25 @@
       <div class="support-inner fade-in">
         <div class="support-emoji">&#127918;</div>
         <h2 class="support-title" data-i18n="pricing.title">Access RevsGaming</h2>
-        <p class="support-desc" data-i18n="pricing.desc">
-          Pay once and get full access to RevsGaming — retro library, online netplay, cloud saves and all features.
+        <p class="support-desc">
+          Create a free account and get full access to RevsGaming — retro library, online netplay, cloud saves and all features.
         </p>
 
-        <!-- Plan selector -->
-        <div class="plan-selector" id="planSelector">
-          <div class="plan-tabs">
-            <button class="plan-tab" id="tab-monthly" type="button" onclick="selectPlan('monthly')">
-              <span data-i18n="price.monthly">Monthly</span> &nbsp;<strong>$2.99</strong>
-            </button>
-            <button class="plan-tab active" id="tab-annual" type="button" onclick="selectPlan('annual')">
-              <span data-i18n="price.annual">Annual</span> &nbsp;<strong>$29.99</strong>
-              <span class="plan-tab-badge" data-i18n="price.free">2 months free</span>
-            </button>
-          </div>
-
-          <div class="price-card">
-            <div class="price-amount">
-              <span class="price-currency">$</span>
-              <span class="price-number" id="priceNumber">29.99</span>
-              <span class="price-period" id="pricePeriod" data-i18n="price.period.annual">/ year</span>
-            </div>
-            <div class="price-includes">
-              <span class="price-check" data-i18n="price.check1">Online netplay 2–4 players</span>
-              <span class="price-check" data-i18n="price.check2">Automatic Cloud Saves</span>
-              <span class="price-check" data-i18n="price.check3">PS1, NES, SNES, GBA, N64 and more</span>
-              <span class="price-check" data-i18n="price.check4">All updates for the year</span>
-            </div>
-            <div class="plan-savings" id="planSavings" data-i18n="price.savings">2 months free vs monthly</div>
+        <div class="price-card">
+          <div class="price-includes">
+            <span class="price-check">Online netplay 2–4 players</span>
+            <span class="price-check">Automatic Cloud Saves</span>
+            <span class="price-check">PS1, NES, SNES, GBA, N64 and more</span>
+            <span class="price-check">All updates included</span>
           </div>
         </div>
 
-        <button class="btn-culqi" id="btnCulqi" type="button">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/>
-          </svg>
-          <span id="btnCulqiLabel" data-i18n="price.pay.annual">Pay $29.99 annually</span>
-        </button>
+        <a href="/register" class="btn-culqi">
+          Get Free Access
+        </a>
 
-        <div class="support-fine" data-i18n="pricing.secure">
-          Secure payment via PayPal &middot; SSL
+        <div class="support-fine">
+          No payment required &middot; Free access
         </div>
       </div>
     </div>
@@ -3172,39 +3150,6 @@
 
     document.querySelectorAll('.fade-in').forEach(el => observer.observe(el));
 
-    /* ----------------------------------------------------------
-       PLAN SELECTOR
-    ---------------------------------------------------------- */
-    var selectedPlan = 'annual';
-    var planAmounts = { monthly: 299, annual: 2999 };
-
-    function selectPlan(plan) {
-      selectedPlan = plan;
-
-      document.getElementById('tab-monthly').classList.toggle('active', plan === 'monthly');
-      document.getElementById('tab-annual').classList.toggle('active', plan === 'annual');
-
-      if (plan === 'annual') {
-        document.getElementById('priceNumber').textContent = '29.99';
-        document.getElementById('pricePeriod').textContent = '/ year';
-        document.getElementById('planSavings').classList.add('visible');
-        document.getElementById('btnCulqiLabel').textContent = 'Pay $29.99 annually';
-      } else {
-        document.getElementById('priceNumber').textContent = '2.99';
-        document.getElementById('pricePeriod').textContent = '/ month';
-        document.getElementById('planSavings').classList.remove('visible');
-        document.getElementById('btnCulqiLabel').textContent = 'Pay $2.99 monthly';
-      }
-    }
-
-    /* ----------------------------------------------------------
-       PAY BUTTON — redirige a register.html con el plan elegido
-    ---------------------------------------------------------- */
-    document.addEventListener('DOMContentLoaded', function() {
-      document.getElementById('btnCulqi').addEventListener('click', function() {
-        window.location.href = '/upgrade?plan=' + selectedPlan;
-      });
-    });
   </script>
 
   <script>

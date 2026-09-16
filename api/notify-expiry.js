@@ -4,6 +4,9 @@ export default async function handler(req, res) {
   res.setHeader('X-Content-Type-Options', 'nosniff')
   res.setHeader('Cache-Control', 'no-store')
 
+  // Payments disabled — skip all expiry notifications
+  return res.status(200).json({ skipped: true, reason: 'Payments disabled' })
+
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
 
   const cronSecret = process.env.CRON_SECRET

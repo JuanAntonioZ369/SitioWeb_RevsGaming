@@ -122,8 +122,8 @@ export default async function handler(req, res) {
     }
   } catch { /* si falla la verificación, continuamos con activación */ }
 
-  // ── 3. Activar trial: 2 meses (60 días) ──────────────────────────────────
-  const expiresAt = new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString()
+  // ── 3. Activar acceso gratuito (sin vencimiento) ─────────────────────────
+  const expiresAt = new Date(Date.now() + 36500 * 24 * 60 * 60 * 1000).toISOString()
 
   try {
     const r = await fetch(`${supabaseUrl}/rest/v1/subscriptions`, {

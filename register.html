@@ -1288,17 +1288,6 @@
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
             Download RevsGaming — Windows
           </a>
-          <div class="trial-upgrade">
-            <p>Want to continue after the trial? Activate your plan now:</p>
-            <div class="plan-tabs-mini">
-              <button id="reg-tab-monthly" class="plan-tab" onclick="regSelectPlan('monthly')">Monthly · $2.99</button>
-              <button id="reg-tab-annual" class="plan-tab active" onclick="regSelectPlan('annual')">Annual · $29.99 <span class="badge-rec">2 months free</span></button>
-            </div>
-            <button class="btn-pay-upgrade" id="btnRegPay" onclick="goToUpgrade()">
-              <span id="reg-pay-label">Activate annual plan — $29.99</span>
-            </button>
-            <p class="trial-skip">Or continue with the free trial for now. Your access is already active.</p>
-          </div>
           <div id="payment-error" class="form-error"></div>
         </div>
       </div>
@@ -1329,20 +1318,6 @@
     let registeredEmail = ''
     let registeredUserId = ''
     let trialExpiresAt = ''
-    const planAmounts = { monthly: 299, annual: 2999 }
-
-    // Pre-select plan from URL ?plan=monthly|annual
-    const _urlPlan = new URLSearchParams(window.location.search).get('plan')
-    let selectedPlan = (_urlPlan === 'monthly' || _urlPlan === 'annual') ? _urlPlan : 'annual'
-
-    function regSelectPlan(plan) {
-      selectedPlan = plan
-      document.getElementById('reg-tab-monthly').classList.toggle('active', plan === 'monthly')
-      document.getElementById('reg-tab-annual').classList.toggle('active', plan === 'annual')
-
-      document.getElementById('reg-pay-label').textContent =
-        plan === 'annual' ? 'Activate annual plan — $29.99' : 'Activate monthly plan — $2.99'
-    }
 
     /* ================================================================
        NAVBAR
@@ -1649,26 +1624,8 @@
 
       setButtonLoading('register-btn', false)
 
-      // Aplicar plan pre-seleccionado desde URL
-      regSelectPlan(selectedPlan)
-
-      // Mostrar fecha de expiración del trial
-      if (trialExpiresAt) {
-        const d = new Date(trialExpiresAt)
-        const fmt = d.toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' })
-        const el = document.getElementById('trial-expiry-info')
-        if (el) el.innerHTML = `Free trial active until <strong>${fmt}</strong>`
-      }
-
       // Scroll suave al inicio de la card
       document.querySelector('.form-card').scrollIntoView({ behavior: 'smooth', block: 'start' })
-    }
-
-    /* ================================================================
-       PASO 2 — PAGO CON PAYPAL
-    ================================================================ */
-    function goToUpgrade() {
-      window.location.href = '/upgrade?plan=' + selectedPlan
     }
 
     /* ================================================================
