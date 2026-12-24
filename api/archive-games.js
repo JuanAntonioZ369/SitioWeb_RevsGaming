@@ -1,16 +1,18 @@
 /**
  * /api/archive-games
- * Lee los identifiers de archive.org desde app_config en Supabase.
- * Filas usadas:
- *   - games_solo_id  → URLs separadas por coma, colecciones 1 jugador
- *   - games_multi_id → URLs separadas por coma, colecciones multijugador
+ * Resolución de colecciones (en orden de prioridad):
+ *  1. Supabase app_config → fila 'archiveorg_uploader' → busca todos los items del uploader
+ *  2. Supabase app_config → filas 'games_solo_id' / 'games_multi_id' → IDs explícitos
+ *  3. Auto-discover con ARCHIVEORG_UPLOADER hardcodeado (o env var ARCHIVEORG_UPLOADER)
+ *  4. FALLBACK_IDS hardcodeados
  *
- * Para agregar una colección nueva: editar esas filas en Supabase, sin tocar código.
+ * Para agregar colecciones nuevas: solo súbelas a archive.org con la misma cuenta.
+ * El sitio las descubrirá automáticamente en el siguiente request (cache 5 min).
  */
 
 const BASE    = 'https://archive.org'
 const HEADERS = { 'User-Agent': 'revsgaming-site/1.0', Accept: 'application/json' }
-const ROM_EXT = /\.(iso|bin|cue|zip|7z|rar|rom|nes|sfc|smc|gba|n64|z64|v64|gb|gbc|md|gen|pbp|chd|img|ccd|pce|ws|wsc)$/i
+const ROM_EXT = /\.(iso|bin|cue|zip|7z|rar|rom|nes|sfc|smc|gba|n64|z64|v64|gb|gbc|gg|md|gen|pbp|chd|img|ccd|pce|ws|wsc)$/i
 
 function fetchWithTimeout (url, ms = 8000) {
   const ctrl = new AbortController()
@@ -34,69 +36,102 @@ function extractIdentifier (raw) {
 /** Determina el sistema basado en el identifier */
 function detectSystem (identifier) {
   const id = identifier.toLowerCase()
-  if (id.startsWith('ps1') || id.includes('ps1')) return 'ps1'
-  if (id.startsWith('snes') || id.includes('snes')) return 'snes'
-  if (id.startsWith('nes') && !id.includes('snes')) return 'nes'
-  if (id.startsWith('gba') || id.includes('gba')) return 'gba'
-  if (id.startsWith('n64') || id.includes('n64')) return 'n64'
-  if (id.startsWith('gb') || id.includes('gameboy')) return 'gb'
+  if (id.includes('ps1') || id.includes('psx') || id.includes('playstation')) return 'ps1'
+  if (id.includes('snes') || id.includes('super-nes') || id.includes('super_nes')) return 'snes'
+  if (id.includes('nes') && !id.includes('snes')) return 'nes'
+  if (id.includes('gba') || id.includes('gameboy-advance') || id.includes('game-boy-advance')) return 'gba'
+  if (id.includes('n64') || id.includes('nintendo-64') || id.includes('nintendo64')) return 'n64'
+  if (id.includes('game-gear') || id.includes('gamegear') || id.includes('sega-game')) return 'gamegear'
+  if (id.includes('mame') || id.includes('arcade')) return 'arcade'
+  if (id.includes('gb') || id.includes('gameboy') || id.includes('game-boy')) return 'gb'
   return 'other'
 }
 
-// Fallback hardcodeado — se usa si Supabase no responde
-const FALLBACK_IDS = ['ps1-1jugador', 'ps1-multijugador', 'SNES-ROMs-Multijugador']
+// Fallback: todas las colecciones del uploader
+const FALLBACK_IDS = [
+  'ps1-1jugador',
+  'ps1-multijugador',
+  'SNES-ROMs-Multijugador',
+  'nintendo-64-roms-collection',
+  'sega-game-gear-roms-collection',
+  'mame-arcade-roms-collection'
+]
 
-/** Lee los identifiers desde app_config en Supabase, con fallback hardcodeado */
-async function getIdentifiersFromSupabase () {
+// Email del uploader en archive.org — usado para auto-descubrir colecciones nuevas
+const ARCHIVEORG_UPLOADER = 'jazc20070815@gmail.com'
+const EXCLUDE_PATTERNS    = ['scph', 'bios', 'firmware']
+
+/** Busca todos los items públicos subidos por el uploader en archive.org */
+async function fetchIdentifiersByUploader (uploader) {
+  try {
+    const query = encodeURIComponent(`uploader:${uploader}`)
+    const r = await fetchWithTimeout(
+      `${BASE}/advancedsearch.php?q=${query}&fl[]=identifier&rows=200&output=json`,
+      6000
+    )
+    if (!r.ok) return null
+    const data = await r.json()
+    const ids = (data?.response?.docs || [])
+      .map(item => item.identifier)
+      .filter(id => !EXCLUDE_PATTERNS.some(p => id.toLowerCase().includes(p)))
+    return ids.length > 0 ? ids : null
+  } catch {
+    return null
+  }
+}
+
+/** Resuelve la lista de identifiers: Supabase → auto-discover → fallback */
+async function resolveIdentifiers () {
   const supabaseUrl = process.env.SUPABASE_URL
   const supabaseKey = process.env.SUPABASE_SERVICE_KEY
 
-  if (!supabaseUrl || !supabaseKey) {
-    console.warn('[archive-games] Supabase env vars not set, using fallback IDs')
-    return FALLBACK_IDS
-  }
-
-  try {
-    const r = await fetch(
-      `${supabaseUrl}/rest/v1/app_config?select=key,value`,
-      {
+  if (supabaseUrl && supabaseKey) {
+    try {
+      const r = await fetch(`${supabaseUrl}/rest/v1/app_config?select=key,value`, {
         headers: {
           'apikey': supabaseKey,
           'Authorization': `Bearer ${supabaseKey}`,
           'Accept': 'application/json'
         },
         signal: AbortSignal.timeout(5000)
+      })
+      if (r.ok) {
+        const rows = await r.json()
+
+        // Opción 1: uploader configurado en Supabase → auto-descubrir
+        const uploaderRow = rows.find(row => row.key === 'archiveorg_uploader')
+        if (uploaderRow?.value) {
+          const ids = await fetchIdentifiersByUploader(uploaderRow.value)
+          if (ids) return ids
+        }
+
+        // Opción 2: IDs explícitos en Supabase
+        const gameRows = rows.filter(row =>
+          row.key === 'games_solo_id' || row.key === 'games_multi_id'
+        )
+        if (gameRows.length > 0) {
+          const identifiers = []
+          for (const row of gameRows) {
+            for (const url of (row.value || '').split(',')) {
+              const id = extractIdentifier(url)
+              if (id) identifiers.push(id)
+            }
+          }
+          if (identifiers.length > 0) return identifiers
+        }
       }
-    )
-    if (!r.ok) {
-      console.warn('[archive-games] Supabase returned', r.status, '— using fallback IDs')
-      return FALLBACK_IDS
+    } catch (e) {
+      console.warn('[archive-games] Supabase error:', e.message)
     }
-    const rows = await r.json()
-
-    // Filtrar solo las filas de games
-    const gameRows = rows.filter(row =>
-      row.key === 'games_solo_id' || row.key === 'games_multi_id'
-    )
-
-    if (gameRows.length === 0) {
-      console.warn('[archive-games] No game rows found in app_config — using fallback IDs')
-      return FALLBACK_IDS
-    }
-
-    const identifiers = []
-    for (const row of gameRows) {
-      const urls = (row.value || '').split(',')
-      for (const url of urls) {
-        const id = extractIdentifier(url)
-        if (id) identifiers.push(id)
-      }
-    }
-    return identifiers.length > 0 ? identifiers : FALLBACK_IDS
-  } catch (e) {
-    console.warn('[archive-games] Supabase fetch error:', e.message, '— using fallback IDs')
-    return FALLBACK_IDS
   }
+
+  // Opción 3: auto-descubrir con uploader hardcodeado
+  const uploader = process.env.ARCHIVEORG_UPLOADER || ARCHIVEORG_UPLOADER
+  const autoIds = await fetchIdentifiersByUploader(uploader)
+  if (autoIds) return autoIds
+
+  // Opción 4: lista hardcodeada como último recurso
+  return FALLBACK_IDS
 }
 
 /** Obtiene los archivos ROM de un identifier de archive.org */
@@ -135,7 +170,7 @@ export default async function handler (req, res) {
   res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=3600')
 
   try {
-    const identifiers = await getIdentifiersFromSupabase()
+    const identifiers = await resolveIdentifiers()
 
     if (identifiers.length === 0) {
       return res.status(200).json({ games: [] })

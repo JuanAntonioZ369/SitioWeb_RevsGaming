@@ -1022,16 +1022,6 @@
 
         <select id="systemFilter" class="filter-select" aria-label="Filter by system">
           <option value="">All Systems</option>
-          <option value="ps1">PS1</option>
-          <option value="nes">NES</option>
-          <option value="snes">SNES</option>
-          <option value="gba">GBA</option>
-          <option value="n64">N64</option>
-          <option value="mega drive">Mega Drive</option>
-          <option value="genesis">Genesis</option>
-          <option value="game boy">Game Boy</option>
-          <option value="gbc">GBC</option>
-          <option value="psx">PSX</option>
         </select>
 
         <span class="results-count" id="resultsCount" aria-live="polite"></span>
@@ -1184,6 +1174,11 @@
     ---------------------------------------------------------- */
     var API_URL = '/api/archive-games';
 
+    var SYS_LABELS = {
+      ps1: 'PS1', psx: 'PS1', snes: 'SNES', nes: 'NES', gba: 'GBA',
+      n64: 'N64', gb: 'Game Boy', gamegear: 'Game Gear', arcade: 'Arcade', other: 'Other'
+    };
+
     var allGames = [];
     var searchInput = document.getElementById('searchInput');
     var systemFilter = document.getElementById('systemFilter');
@@ -1191,9 +1186,30 @@
     var gamesContent = document.getElementById('gamesContent');
     var skeletonGrid = document.getElementById('skeletonGrid');
 
+    /* Rebuild system filter based on systems actually present in loaded data */
+    function rebuildSystemFilter(games) {
+      var systems = {};
+      games.forEach(function(g) {
+        var sys = (g.system || '').toLowerCase();
+        if (sys && sys !== 'other') systems[sys] = true;
+      });
+      var current = systemFilter.value;
+      systemFilter.innerHTML = '<option value="">All Systems</option>';
+      Object.keys(systems).sort().forEach(function(sys) {
+        var opt = document.createElement('option');
+        opt.value = sys;
+        opt.textContent = SYS_LABELS[sys] || sys.toUpperCase();
+        systemFilter.appendChild(opt);
+      });
+      if (current && systems[current]) systemFilter.value = current;
+    }
+
     /* Detect system from explicit field or title/subject/description text */
     function detectTags(item) {
-      if (item.system) return [item.system.toUpperCase()];
+      if (item.system) {
+        var sys = item.system.toLowerCase();
+        return [SYS_LABELS[sys] || sys.toUpperCase()];
+      }
 
       var haystack = [
         (item.title || ''),
@@ -1412,6 +1428,7 @@
         })
         .then(function (data) {
           allGames = (data && data.games) ? data.games : [];
+          rebuildSystemFilter(allGames);
           applyFilters();
         })
         .catch(function () {

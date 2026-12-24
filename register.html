@@ -1085,7 +1085,7 @@
   <section class="hero">
     <p class="hero-label">Full access</p>
     <h1 data-i18n="reg.title">Create your account</h1>
-    <p class="hero-sub" data-i18n="reg.subtitle">Sign up and start your 2-month free trial</p>
+    <p class="hero-sub" data-i18n="reg.subtitle">Sign up and get free access — no subscription required</p>
   </section>
 
   <!-- ── MAIN ── -->
@@ -1274,10 +1274,10 @@
               <polyline points="14,24 21,31 34,17" stroke="#7EC8A0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
           </div>
-          <h2 class="trial-title">2-month free trial activated!</h2>
+          <h2 class="trial-title">Free access activated!</h2>
           <p class="trial-subtitle">Your access starts now. Download the app and start playing.</p>
           <div class="trial-expiry" id="trial-expiry-info">
-            <!-- Filled by JS with trial expiry date -->
+            Free forever — <strong>no expiry</strong>
           </div>
           <a
             class="btn-download-trial"
@@ -1579,6 +1579,8 @@
           if (trialData.expiresAt) {
             trialExpiresAt = trialData.expiresAt
           }
+          const expiryEl = document.getElementById('trial-expiry-info')
+          if (expiryEl) expiryEl.innerHTML = 'Free forever — <strong>no expiry</strong>'
         } catch (e) {
           console.warn('Trial activation failed (non-fatal):', e)
         }
