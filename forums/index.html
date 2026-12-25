@@ -1548,7 +1548,7 @@
       db.from('forum_topics')
         .update({ views: (topic.views || 0) + 1 })
         .eq('id', topic.id)
-        .then(() => {});
+        .catch(err => console.warn('[forums] view count update failed:', err.message));
 
       const { data: posts, error } = await db
         .from('forum_posts')

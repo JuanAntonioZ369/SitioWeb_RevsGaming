@@ -1639,8 +1639,10 @@
       document.getElementById('tabLogin').classList.toggle('active', isLogin)
       document.getElementById('panel-register').classList.toggle('active', !isLogin)
       document.getElementById('panel-login').classList.toggle('active', isLogin)
-      // Ocultar step indicator en login
       document.getElementById('step-indicator').style.display = isLogin ? 'none' : ''
+      clearAllErrors()
+      var loginErr = document.getElementById('login-error')
+      if (loginErr) { loginErr.textContent = ''; loginErr.style.display = 'none' }
     }
 
     // Auto-switch si URL tiene ?login=1 o ?tab=login
