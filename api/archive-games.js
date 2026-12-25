@@ -1,10 +1,9 @@
 /**
  * /api/archive-games
  * Resolución de colecciones (en orden de prioridad):
- *  1. Supabase app_config → fila 'archiveorg_uploader' → busca todos los items del uploader
- *  2. Supabase app_config → filas 'games_solo_id' / 'games_multi_id' → IDs explícitos
- *  3. Auto-discover con ARCHIVEORG_UPLOADER hardcodeado (o env var ARCHIVEORG_UPLOADER)
- *  4. FALLBACK_IDS hardcodeados
+ *  1. Auto-discover buscando todos los items públicos del uploader en archive.org
+ *  2. Supabase app_config → filas 'games_solo_id' / 'games_multi_id' (si (1) falla)
+ *  3. FALLBACK_IDS hardcodeados (último recurso)
  *
  * Para agregar colecciones nuevas: solo súbelas a archive.org con la misma cuenta.
  * El sitio las descubrirá automáticamente en el siguiente request (cache 5 min).
@@ -58,8 +57,9 @@ const FALLBACK_IDS = [
 ]
 
 // Email del uploader en archive.org — usado para auto-descubrir colecciones nuevas
-const ARCHIVEORG_UPLOADER = 'jazc20070815@gmail.com'
-const EXCLUDE_PATTERNS    = ['scph', 'bios', 'firmware']
+const ARCHIVEORG_UPLOADER  = 'jazc20070815@gmail.com'
+const EXCLUDE_PATTERNS     = ['scph', 'bios', 'firmware']
+const MAX_FILES_PER_COLLECTION = 300
 
 /** Busca todos los items públicos subidos por el uploader en archive.org */
 async function fetchIdentifiersByUploader (uploader) {
@@ -80,11 +80,16 @@ async function fetchIdentifiersByUploader (uploader) {
   }
 }
 
-/** Resuelve la lista de identifiers: Supabase → auto-discover → fallback */
+/** Resuelve la lista de identifiers: auto-discover → Supabase override → fallback */
 async function resolveIdentifiers () {
+  // Prioridad 1: auto-descubrir todos los uploads del uploader (siempre fresco)
+  const uploader = process.env.ARCHIVEORG_UPLOADER || ARCHIVEORG_UPLOADER
+  const autoIds = await fetchIdentifiersByUploader(uploader)
+  if (autoIds) return autoIds
+
+  // Prioridad 2: IDs explícitos en Supabase (si auto-discover falla)
   const supabaseUrl = process.env.SUPABASE_URL
   const supabaseKey = process.env.SUPABASE_SERVICE_KEY
-
   if (supabaseUrl && supabaseKey) {
     try {
       const r = await fetch(`${supabaseUrl}/rest/v1/app_config?select=key,value`, {
@@ -97,40 +102,24 @@ async function resolveIdentifiers () {
       })
       if (r.ok) {
         const rows = await r.json()
-
-        // Opción 1: uploader configurado en Supabase → auto-descubrir
-        const uploaderRow = rows.find(row => row.key === 'archiveorg_uploader')
-        if (uploaderRow?.value) {
-          const ids = await fetchIdentifiersByUploader(uploaderRow.value)
-          if (ids) return ids
-        }
-
-        // Opción 2: IDs explícitos en Supabase
         const gameRows = rows.filter(row =>
           row.key === 'games_solo_id' || row.key === 'games_multi_id'
         )
-        if (gameRows.length > 0) {
-          const identifiers = []
-          for (const row of gameRows) {
-            for (const url of (row.value || '').split(',')) {
-              const id = extractIdentifier(url)
-              if (id) identifiers.push(id)
-            }
+        const identifiers = []
+        for (const row of gameRows) {
+          for (const url of (row.value || '').split(',')) {
+            const id = extractIdentifier(url)
+            if (id) identifiers.push(id)
           }
-          if (identifiers.length > 0) return identifiers
         }
+        if (identifiers.length > 0) return identifiers
       }
     } catch (e) {
       console.warn('[archive-games] Supabase error:', e.message)
     }
   }
 
-  // Opción 3: auto-descubrir con uploader hardcodeado
-  const uploader = process.env.ARCHIVEORG_UPLOADER || ARCHIVEORG_UPLOADER
-  const autoIds = await fetchIdentifiersByUploader(uploader)
-  if (autoIds) return autoIds
-
-  // Opción 4: lista hardcodeada como último recurso
+  // Prioridad 3: lista hardcodeada como último recurso
   return FALLBACK_IDS
 }
 
@@ -144,10 +133,12 @@ async function fetchCollection (identifier) {
     const collectionTitle = meta.metadata?.title || identifier
     const system = detectSystem(identifier)
 
-    const files = (meta.files || []).filter(f => {
-      const name = f.name || ''
-      return ROM_EXT.test(name) && !name.startsWith('_') && (f.format || '') !== 'Metadata'
-    })
+    const files = (meta.files || [])
+      .filter(f => {
+        const name = f.name || ''
+        return ROM_EXT.test(name) && !name.startsWith('_') && (f.format || '') !== 'Metadata'
+      })
+      .slice(0, MAX_FILES_PER_COLLECTION)
 
     return files.map(f => ({
       identifier,
